@@ -1,0 +1,97 @@
+# Proposed model. The paths are examples; pass real paths on the command line.
+
+seed: 42 # Set once before cross-validation. Also shuffles case ids for GroupKFold.
+cv_n_splits: 5 # GroupKFold on case_id.
+device: cuda:0
+
+train:
+  batch_size: 32
+  lr: 1.0e-5 # AdamW learning rate for the head.
+  epochs: 20
+  num_workers: 4
+  weight_decay: 0.05
+  backbone_lr_scale: 0.1 # Last six vision blocks use lr times this scale.
+  text_encoder_lr_scale: 0.1 # CLIP text transformer uses lr times this scale.
+  malignancy_loss_weight: 2.0 # Weight of the malignancy loss before averaging.
+  finding_loss_weight: 1.0 # Weight of each of the seven findings. A finding with no labeled nodule in the batch is omitted from the sum and from the denominator.
+  sampler_num_samples_multiplier: 2.0 # Draws this multiple of the training set, weighted by malignancy score.
+  onecycle_pct_start: 0.1
+  onecycle_anneal: cos
+
+model:
+  embed_dim: 512 # Class-prompt embedding size.
+  decoder_depth: 2 # Unused in forward. Kept so initialization and checkpoints match.
+  unfreeze_blocks: 6 # Trainable residual blocks at the end of the CLIP image tower.
+  fusion_dropout: 0.1 # Dropout inside the fusion layer, after attention-based MIL pooling.
+
+data:
+  csv_file: /path/to/lidc/metadata.csv
+  patch_dir: /path/to/lidc/patches
+  image_size: [224, 224]
+  normalize:
+    mean: [0.485, 0.456, 0.406] # ImageNet.
+    std: [0.229, 0.224, 0.225]
+  nine_views_crop_size: 50 # Center crop. Training shifts the window by nine_views_jitter.
+  nine_views_jitter: 5
+
+# Training views only. Validation and test use a center crop and ImageNet normalization.
+augmentation:
+  hflip_prob: 0.5
+  angle_range: [-5, 5]
+  intensity_shift: [-0.05, 0.05]
+  intensity_shift_prob: 0.5
+  noise_std: 0.01
+  noise_prob: 0.3
+
+loss:
+  clip: 0.05 # Asymmetric-loss probability clip.
+  temperature: 0.07 # Fixed. The stored logit scale is log(1/temperature) and is not trained.
+  logit_scale_max: 100.0
+  # gammas and weights are per class, in class-index order. Soft labels in [0, 1] are mapped onto that axis.
+  subtlety:
+    gammas: [0, 1]
+    weights: [5.0, 1.0]
+  lobulation:
+    gammas: [1, 0]
+    weights: [1.0, 5.0]
+  sphericity:
+    gammas: [0, 1]
+    weights: [5.0, 1.0]
+  margin:
+    gammas: [0, 1]
+    weights: [5.0, 1.0]
+  spiculation:
+    gammas: [1, 0]
+    weights: [1.0, 5.0]
+  texture:
+    gammas: [0, 0, 1]
+    weights: [5.0, 5.0, 1.0]
+  calcification:
+    gammas: [1, 0]
+    weights: [1.0, 5.0]
+  malignancy:
+    gammas: [1, 0]
+    weights: [1.0, 1.0]
+
+# Seven findings and malignancy, in the order stored by the checkpoint.
+outputs:
+  - subtlety
+  - lobulation
+  - sphericity
+  - margin
+  - spiculation
+  - texture
+  - calcification
+  - malignancy
+
+paths:
+  checkpoint_dir: checkpoints/proposed
+
+external:
+  csv_file: /path/to/lungx/metadata.csv
+  patch_dir: /path/to/lungx/patches
+
+evaluate:
+  checkpoint_name: checkpoint_best_malignancy.pth
+  n_bootstrap: 1000 # Patient-level resamples.
+  bootstrap_seed: 42

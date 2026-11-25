@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+.python-version
+checkpoints/
+*.pth
+*.pt
+training_history.csv
+.DS_Store
