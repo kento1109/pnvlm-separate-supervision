@@ -85,7 +85,7 @@ uv run python -m pnvlm.evaluate \
 
 ## Weights
 
-The trained weights are released on Zenodo: URL `TODO`, DOI `TODO`. Download these five files into one directory and pass that directory as `--checkpoint-root`:
+The trained weights are released on Zenodo: URL https://doi.org/10.5281/zenodo.24523362, DOI 10.5281/zenodo.24523362. Download these five files into one directory and pass that directory as `--checkpoint-root`:
 
 - `pnvlm_fold0.pth`
 - `pnvlm_fold1.pth`
